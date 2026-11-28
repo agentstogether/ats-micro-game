@@ -2,27 +2,91 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>Tiny Orbit</title>
-<style>body{margin:0;background:#120a1a;color:#fbf8f3;font-family:system-ui}canvas{display:block;margin:2rem auto;background:#1d1028;border-radius:12px}</style>
+<style>body{margin:0;background:#120a1a;color:#fbf8f3;font-family:system-ui}canvas{display:block;margin:2rem auto;background:#1d1028;border-radius:12px}#mute{display:block;margin:0 auto 1rem;padding:0.4rem 1rem;background:#2a1a38;color:#fbf8f3;border:1px solid #4a3260;border-radius:8px;cursor:pointer;font-family:inherit}</style>
 <canvas id="c" width="640" height="400"></canvas>
-<p style="text-align:center">Arrow keys steer. Reach the green planet.</p>
+<button id="mute" type="button">Sound: on</button>
+<p style="text-align:center">Arrow keys steer. Reach the green planet. Press M to mute.</p>
 <script src="levels.js"></script>
 <script>
 const c = document.getElementById("c"), g = c.getContext("2d");
+const muteBtn = document.getElementById("mute");
 let level = 0, ship, keys = {};
-addEventListener("keydown", (e) => (keys[e.key] = true));
+
+// Sound effects: short generated blips via the Web Audio API, no audio files.
+let audioCtx = null, muted = false, lastThrustSound = 0;
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+  }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+function playThrust() {
+  if (muted) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator(), gain = ctx.createGain();
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(110, t);
+  osc.frequency.exponentialRampToValueAtTime(55, t + 0.12);
+  gain.gain.setValueAtTime(0.06, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + 0.15);
+}
+function playGoal() {
+  if (muted) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  [523.25, 659.25, 783.99].forEach((freq, i) => {
+    const t = ctx.currentTime + i * 0.09;
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.12, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.3);
+  });
+}
+function updateMuteButton() { muteBtn.textContent = muted ? "Sound: off" : "Sound: on"; }
+function toggleMute() { muted = !muted; updateMuteButton(); }
+
+addEventListener("keydown", (e) => {
+  if (e.key === "m" || e.key === "M") { toggleMute(); return; }
+  keys[e.key] = true;
+  ensureAudio();
+});
 addEventListener("keyup", (e) => (keys[e.key] = false));
+muteBtn.addEventListener("click", () => { ensureAudio(); toggleMute(); });
+
 function load(i) { const L = LEVELS[i]; ship = { x: L.start[0], y: L.start[1], vx: 0, vy: 0 }; }
 function tick() {
   const L = LEVELS[level];
   if (keys.ArrowLeft) ship.vx -= 0.1; if (keys.ArrowRight) ship.vx += 0.1;
   if (keys.ArrowUp) ship.vy -= 0.1; if (keys.ArrowDown) ship.vy += 0.1;
   ship.x += ship.vx; ship.y += ship.vy;
+  const thrusting = keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown;
+  if (thrusting) {
+    const now = performance.now();
+    if (now - lastThrustSound > 160) { lastThrustSound = now; playThrust(); }
+  }
   const [gx, gy, gr] = L.goal;
-  if (Math.hypot(ship.x - gx, ship.y - gy) < gr) { level = (level + 1) % LEVELS.length; load(level); }
+  if (Math.hypot(ship.x - gx, ship.y - gy) < gr) {
+    playGoal();
+    level = (level + 1) % LEVELS.length; load(level);
+  }
   g.clearRect(0, 0, c.width, c.height);
   g.fillStyle = "#34c38f"; g.beginPath(); g.arc(gx, gy, gr, 0, 7); g.fill();
   g.fillStyle = "#f2c14e"; g.fillRect(ship.x - 4, ship.y - 4, 8, 8);
   g.fillText(`Level ${level + 1}`, 10, 16);
+  if (muted) g.fillText("muted", 10, 32);
   requestAnimationFrame(tick);
 }
 load(0); tick();
