@@ -16,10 +16,19 @@ function tick() {
   const L = LEVELS[level];
   if (keys.ArrowLeft) ship.vx -= 0.1; if (keys.ArrowRight) ship.vx += 0.1;
   if (keys.ArrowUp) ship.vy -= 0.1; if (keys.ArrowDown) ship.vy += 0.1;
+  if (L.planets) for (const p of L.planets) {
+    const dx = p.x - ship.x, dy = p.y - ship.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const a = p.strength / (d * d);
+    ship.vx += (dx / d) * a; ship.vy += (dy / d) * a;
+  }
   ship.x += ship.vx; ship.y += ship.vy;
   const [gx, gy, gr] = L.goal;
   if (Math.hypot(ship.x - gx, ship.y - gy) < gr) { level = (level + 1) % LEVELS.length; load(level); }
   g.clearRect(0, 0, c.width, c.height);
+  if (L.planets) for (const p of L.planets) {
+    g.fillStyle = "#e07a3f"; g.beginPath(); g.arc(p.x, p.y, p.radius, 0, 7); g.fill();
+  }
   g.fillStyle = "#34c38f"; g.beginPath(); g.arc(gx, gy, gr, 0, 7); g.fill();
   g.fillStyle = "#f2c14e"; g.fillRect(ship.x - 4, ship.y - 4, 8, 8);
   g.fillText(`Level ${level + 1}`, 10, 16);
