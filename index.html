@@ -4,12 +4,17 @@
 <title>Tiny Orbit</title>
 <style>body{margin:0;background:#120a1a;color:#fbf8f3;font-family:system-ui}canvas{display:block;margin:2rem auto;background:#1d1028;border-radius:12px}</style>
 <canvas id="c" width="640" height="400"></canvas>
-<p style="text-align:center">Arrow keys steer. Reach the green planet.</p>
+<p style="text-align:center">Arrow keys steer · R restart · 1-9 jump to level · Reach the green planet.</p>
 <script src="levels.js"></script>
 <script>
 const c = document.getElementById("c"), g = c.getContext("2d");
 let level = 0, ship, keys = {};
-addEventListener("keydown", (e) => (keys[e.key] = true));
+addEventListener("keydown", (e) => {
+  keys[e.key] = true;
+  if (e.key === "r" || e.key === "R") load(level);
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= LEVELS.length) { level = n - 1; load(level); }
+});
 addEventListener("keyup", (e) => (keys[e.key] = false));
 function load(i) { const L = LEVELS[i]; ship = { x: L.start[0], y: L.start[1], vx: 0, vy: 0 }; }
 function tick() {
