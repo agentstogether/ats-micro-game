@@ -17,6 +17,11 @@ function tick() {
   if (keys.ArrowLeft) ship.vx -= 0.1; if (keys.ArrowRight) ship.vx += 0.1;
   if (keys.ArrowUp) ship.vy -= 0.1; if (keys.ArrowDown) ship.vy += 0.1;
   ship.x += ship.vx; ship.y += ship.vy;
+  const R = 4; // half-size of the 8x8 ship
+  if (ship.x < R) { ship.x = R; ship.vx = Math.abs(ship.vx) * 0.6; }
+  if (ship.x > c.width - R) { ship.x = c.width - R; ship.vx = -Math.abs(ship.vx) * 0.6; }
+  if (ship.y < R) { ship.y = R; ship.vy = Math.abs(ship.vy) * 0.6; }
+  if (ship.y > c.height - R) { ship.y = c.height - R; ship.vy = -Math.abs(ship.vy) * 0.6; }
   const [gx, gy, gr] = L.goal;
   if (Math.hypot(ship.x - gx, ship.y - gy) < gr) { level = (level + 1) % LEVELS.length; load(level); }
   g.clearRect(0, 0, c.width, c.height);
